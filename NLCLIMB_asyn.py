@@ -18,6 +18,36 @@ def onlycolsneeded(df):
 
     return df
 
+def falsechambers(df, fps):
+    n = fps*30
+    false = []
+
+    for o in [c[:-2] for c in df.columns if c.endswith('_X')]:
+        x = df[o + '_X']
+        y = df[o + '_Y']
+        valid = x.notna()
+        #X = 0 is not counted: a fly against the left wall gets cut off at exactly 0
+        integer = ((x % 1 == 0) & (x != 0)) | (y % 1 == 0)
+
+        #checking for integer tracking across all phases (no fly)
+        if integer[valid].sum() > 0.3*valid.sum():
+            false.append(o)
+            continue
+
+        #checking for integer tracking within phases (2 or more phases over 80%)
+        count = 0
+        for i in range(3):
+            v = valid.iloc[i*n:(i+1)*n]
+            k = integer.iloc[i*n:(i+1)*n][v].sum()
+            if v.sum() >= 10 and k > 0.8*v.sum():
+                count += 1
+        if count >= 2:
+            false.append(o)
+
+    df = df.drop(columns=[o + s for o in false for s in ['_X', '_Y']])
+
+    return df
+
 def gridding(df, phase, fps, fn):
     import numpy as np
 
@@ -62,6 +92,7 @@ def reassembly(results, results3, fps, fn):
     results2 = pd.concat([df_first, df_second, df_third]).reset_index(drop = True)
     results2 = removenans(results2)
     results2 = onlycolsneeded(results2)
+    results2 = falsechambers(results2, fps)
     results3 = pd.concat([results3, results2], axis = 1).reset_index(drop = True)
 
     return results3
