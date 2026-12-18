@@ -24,25 +24,18 @@ def falsechambers(df, fps):
 
     for o in [c[:-2] for c in df.columns if c.endswith('_X')]:
         x = df[o + '_X']
-        y = df[o + '_Y']
         valid = x.notna()
-        #X = 0 is not counted: a fly against the left wall gets cut off at exactly 0
-        integer = ((x % 1 == 0) & (x != 0)) | (y % 1 == 0)
+        integer = (x % 1 == 0) & (x != 0)
 
-        #checking for integer tracking across all phases (no fly)
-        if integer[valid].sum() > 0.3*valid.sum():
-            false.append(o)
-            continue
-
-        #checking for integer tracking within phases (2 or more phases over 80%)
-        count = 0
+        #the 35% rate is set for this sequence: rerun the video check if the
+        #sequence changes, as the cut-off may need to move with it
+        #checking for integer tracking within phases (any one phase over 35%)
         for i in range(3):
             v = valid.iloc[i*n:(i+1)*n]
             k = integer.iloc[i*n:(i+1)*n][v].sum()
-            if v.sum() >= 10 and k > 0.8*v.sum():
-                count += 1
-        if count >= 2:
-            false.append(o)
+            if v.sum() >= 10 and k > 0.35*v.sum():
+                false.append(o)
+                break
 
     df = df.drop(columns=[o + s for o in false for s in ['_X', '_Y']])
 
